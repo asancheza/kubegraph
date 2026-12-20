@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "build:pages": "tsc -b && VITE_PAGES=true vite build --base=./ --outDir ../docs/demo --emptyOutDir",
     "record:demo": "node scripts/record-demo.mjs",
-    "test:browser": "node scripts/check-visualizations.mjs",
+    "test:browser": "node scripts/check-visualizations.mjs && node scripts/check-dashboard-editing.mjs",
     "test": "vitest run"
   },
   "dependencies": {

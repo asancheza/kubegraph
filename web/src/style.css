@@ -238,6 +238,7 @@ tbody tr:hover { background: var(--hover); }
 @media (prefers-reduced-motion:reduce) { .spin { animation: none; } }
 .button.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
 .dashboard-buttons,.panel-actions { display: flex; align-items: center; gap: 8px; }
+.dashboard-buttons { flex-wrap: wrap; justify-content: flex-end; }
 .dashboard-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
 .dashboard-panel { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
 .dashboard-panel > .section-heading { padding: 11px 15px; border-bottom: 1px solid var(--line); }
@@ -304,5 +305,19 @@ tbody tr:hover { background: var(--hover); }
 .editor-columns { display: grid; grid-template-columns: 1fr 2fr; gap: 18px; }
 .editor-hint { margin-top: 0!important; font-size: 11px!important; }
 .editor-footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 20px; }
+.promql-field { position: relative; }
+.promql-help { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 10px; line-height: 1.7; }
+.query-too-long { color: var(--amber); }
+.promql-completions { border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.promql-completions > div:first-child { padding: 8px 10px; color: var(--muted); background: var(--sidebar); font-size: 10px; }
+.promql-completions [role="listbox"] { max-height: 210px; overflow: auto; }
+.promql-completions button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 10px; background: var(--panel); text-align: left; font-size: 11px; }
+.promql-completions button[aria-selected="true"],.promql-completions button:hover { background: var(--raised); }
+.promql-completions code { min-width: 0; overflow-wrap: anywhere; }
+.promql-completions button span { flex-shrink: 0; color: var(--muted); font-size: 10px; }
+.import-panel-list { list-style: none; padding: 0; margin: 20px 0; max-height: 240px; overflow: auto; }
+.import-panel-list li { display: flex; justify-content: space-between; gap: 15px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.import-panel-list strong,.import-dialog p strong { overflow-wrap: anywhere; }
+.import-panel-list span { flex-shrink: 0; color: var(--muted); font-size: 10px; }
 @media(max-width:1100px) { .dashboard-grid { grid-template-columns: minmax(0,1fr); } }
 @media(max-width:500px) { .editor-columns { grid-template-columns: minmax(0,1fr); gap: 0; } .dashboard-buttons { flex-wrap: wrap; } }

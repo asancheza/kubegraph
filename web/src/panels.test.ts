@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { alignedSeries, demoPanel, histogramBins, latestValues, loadPanels, MAX_PANELS, parsePanels, rangePosition, seriesLabel, starterPanels, TEMPLATES, validatePanel, VISUALIZATIONS } from "./panels";
+import { alignedSeries, demoPanel, exportDashboard, histogramBins, importDashboard, latestValues, loadPanels, MAX_DASHBOARD_BYTES, MAX_PANELS, parsePanels, rangePosition, seriesLabel, starterPanels, TEMPLATES, validatePanel, VISUALIZATIONS } from "./panels";
 
 afterEach(() => vi.unstubAllGlobals());
 describe("editable panels", () => {
@@ -74,5 +74,23 @@ describe("editable panels", () => {
     }
     expect(rangePosition(0, -1e308, 1e308)).toBe(.5);
     expect(rangePosition(120, 0, 100)).toBe(1.2);
+  });
+  it("round-trips versioned dashboard exports, empty dashboards and legacy panel definitions", () => {
+    const panels = VISUALIZATIONS.map((type, i) => ({ ...starterPanels()[0], id: `export-${i}`, visualization: type.value, gaugeMin: -5, gaugeMax: 6 }));
+    expect(importDashboard(exportDashboard(panels))).toEqual(panels);
+    expect(importDashboard(exportDashboard([]))).toEqual([]);
+    const legacy = { format: "kubegraph-dashboard", version: 1, panels: starterPanels().map(panel => ({ ...panel, visualization: undefined })) };
+    expect(importDashboard("\uFEFF" + JSON.stringify(legacy))).toEqual(starterPanels());
+  });
+  it("rejects malformed, oversized and incompatible files before accepting panel definitions", () => {
+    const file = { format: "kubegraph-dashboard", version: 1, panels: starterPanels() };
+    expect(() => importDashboard("not JSON")).toThrow();
+    expect(() => importDashboard(JSON.stringify(starterPanels()))).toThrow("export");
+    expect(() => importDashboard(JSON.stringify({ ...file, version: 2 }))).toThrow("version");
+    expect(() => importDashboard(JSON.stringify({ ...file, panels: [...file.panels, file.panels[0]] }))).toThrow("unique");
+    expect(() => importDashboard(JSON.stringify({ ...file, panels: [{ ...file.panels[0], visualization: "unsupported" }] }))).toThrow("visualization");
+    expect(() => importDashboard(" ".repeat(MAX_DASHBOARD_BYTES + 1))).toThrow("512 KiB");
+    const largestEscapedQueries = Array.from({ length: MAX_PANELS }, (_, i) => ({ ...file.panels[0], id: `large-${i}`, expression: "\u0000".repeat(4096) }));
+    expect(importDashboard(exportDashboard(largestEscapedQueries))).toEqual(largestEscapedQueries);
   });
 });

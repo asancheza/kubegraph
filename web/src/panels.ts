@@ -12,6 +12,7 @@ export type Visualization = typeof VISUALIZATIONS[number]["value"];
 export interface Panel { id: string; title: string; expression: string; unit: Unit; legend: string; visualization: Visualization; gaugeMin?: number; gaugeMax?: number }
 export const MAX_PANELS = 12;
 export const STORAGE_KEY = "kubegraph-panels-v1";
+export const MAX_DASHBOARD_BYTES = 512 * 1024;
 export const TEMPLATES = [
   { title: "CPU by namespace", expression: 'sum by (namespace) (max by (namespace,pod,container) (rate(container_cpu_usage_seconds_total{container!="",container!="POD",pod!=""}[5m])))', unit: "cores", legend: "{{namespace}}", metric: "cpu" },
   { title: "Memory by namespace", expression: 'sum by (namespace) (max by (namespace,pod,container) (container_memory_working_set_bytes{container!="",container!="POD",pod!=""}))', unit: "bytes", legend: "{{namespace}}", metric: "memory" },
@@ -37,7 +38,9 @@ export function validatePanel(panel: Panel): string | null {
   return null;
 }
 export function parsePanels(text: string): Panel[] {
-  const value: unknown = JSON.parse(text);
+  return validatedPanels(JSON.parse(text));
+}
+function validatedPanels(value: unknown): Panel[] {
   if (!Array.isArray(value) || value.length > MAX_PANELS) throw new Error(`Dashboard must contain at most ${MAX_PANELS} panels.`);
   const panels = value.map((item: unknown) => {
     if (!record(item) || typeof item.id !== "string" || !item.id || item.id.length > 100 ||
@@ -58,6 +61,16 @@ export function parsePanels(text: string): Panel[] {
   });
   if (new Set(panels.map(p => p.id)).size !== panels.length) throw new Error("Panel IDs must be unique.");
   return panels;
+}
+export function exportDashboard(panels: Panel[]): string {
+  return JSON.stringify({ format: "kubegraph-dashboard", version: 1, panels: validatedPanels(panels) }, null, 2);
+}
+export function importDashboard(text: string): Panel[] {
+  if (new TextEncoder().encode(text).length > MAX_DASHBOARD_BYTES) throw new Error("Dashboard file must be at most 512 KiB.");
+  const value: unknown = JSON.parse(text.replace(/^\uFEFF/, ""));
+  if (!record(value) || value.format !== "kubegraph-dashboard") throw new Error("Choose a KubeGraph dashboard JSON export.");
+  if (value.version !== 1) throw new Error("Unsupported dashboard version. This app supports version 1.");
+  return validatedPanels(value.panels);
 }
 export function loadPanels(): { panels: Panel[]; error: string } {
   try {

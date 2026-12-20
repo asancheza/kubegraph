@@ -3,7 +3,13 @@ import { demoOverview } from "./demo";
 
 export const UNITS = ["number", "cores", "bytes", "percent", "seconds"] as const;
 export type Unit = typeof UNITS[number];
-export interface Panel { id: string; title: string; expression: string; unit: Unit; legend: string }
+export const VISUALIZATIONS = [
+  { value: "line", label: "Lines" }, { value: "area", label: "Areas" },
+  { value: "bar", label: "Bars" }, { value: "gauge", label: "Gauges" },
+  { value: "stat", label: "Value cards" }, { value: "histogram", label: "Histogram" },
+] as const;
+export type Visualization = typeof VISUALIZATIONS[number]["value"];
+export interface Panel { id: string; title: string; expression: string; unit: Unit; legend: string; visualization: Visualization; gaugeMin?: number; gaugeMax?: number }
 export const MAX_PANELS = 12;
 export const STORAGE_KEY = "kubegraph-panels-v1";
 export const TEMPLATES = [
@@ -12,17 +18,22 @@ export const TEMPLATES = [
   { title: "Pod inventory by namespace", expression: "count by (namespace) (max by (namespace,pod) (kube_pod_info))", unit: "number", legend: "{{namespace}}", metric: "inventory" },
 ] as const;
 export function starterPanels(): Panel[] {
-  return TEMPLATES.slice(0, 2).map((template, i) => ({ id: `starter-${i}`, title: template.title, expression: template.expression, unit: template.unit, legend: template.legend }));
+  return TEMPLATES.slice(0, 2).map((template, i) => ({ id: `starter-${i}`, title: template.title, expression: template.expression, unit: template.unit, legend: template.legend, visualization: "line" }));
 }
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 export function isUnit(value: string): value is Unit { return UNITS.some(unit => unit === value); }
+export function isVisualization(value: unknown): value is Visualization { return VISUALIZATIONS.some(type => type.value === value); }
 export function validatePanel(panel: Panel): string | null {
   if (!panel.title.trim() || panel.title.length > 80) return "Title must contain 1–80 characters.";
   if (!panel.expression.trim() || new TextEncoder().encode(panel.expression).length > 4096) return "PromQL must contain 1–4096 bytes.";
   if (panel.legend.length > 120) return "Legend must contain at most 120 characters.";
   if (!isUnit(panel.unit)) return "Choose a supported unit.";
+  if (!isVisualization(panel.visualization)) return "Choose a supported visualization.";
+  if ((panel.gaugeMin !== undefined && !Number.isFinite(panel.gaugeMin)) ||
+      (panel.gaugeMax !== undefined && !Number.isFinite(panel.gaugeMax))) return "Gauge bounds must be finite numbers.";
+  if (panel.visualization === "gauge" && (panel.gaugeMin ?? 0) >= (panel.gaugeMax ?? 100)) return "Gauge maximum must be greater than minimum.";
   return null;
 }
 export function parsePanels(text: string): Panel[] {
@@ -34,7 +45,13 @@ export function parsePanels(text: string): Panel[] {
       typeof item.unit !== "string" || !isUnit(item.unit) || typeof item.legend !== "string") {
       throw new Error("Stored dashboard has an invalid panel definition.");
     }
-    const panel: Panel = { id: item.id, title: item.title, expression: item.expression, unit: item.unit, legend: item.legend };
+    const visualization = item.visualization === undefined ? "line" : item.visualization;
+    if (!isVisualization(visualization) ||
+      (item.gaugeMin !== undefined && typeof item.gaugeMin !== "number") ||
+      (item.gaugeMax !== undefined && typeof item.gaugeMax !== "number")) throw new Error("Stored dashboard has an invalid visualization.");
+    const panel: Panel = { id: item.id, title: item.title, expression: item.expression, unit: item.unit, legend: item.legend, visualization,
+      ...(item.gaugeMin !== undefined ? { gaugeMin: item.gaugeMin } : {}),
+      ...(item.gaugeMax !== undefined ? { gaugeMax: item.gaugeMax } : {}) };
     const error = validatePanel(panel);
     if (error) throw new Error(error);
     return panel;
@@ -62,6 +79,32 @@ export function alignedSeries(samples: Sample[], unit: Unit): [number[], ...(num
     const indexed = new Map((sample.values ?? []).map(([time, value]) => [time, numeric(value)]));
     return times.map(time => { const value = indexed.get(time); return value == null ? null : value / divisor; });
   })];
+}
+export function latestValues(samples: Sample[], unit: Unit, legend: string): { label: string; value: number | null }[] {
+  return samples.map(sample => {
+    const latest = (sample.values ?? []).reduce<[number, string] | undefined>((latest, point) => !latest || point[0] >= latest[0] ? point : latest, undefined);
+    const value = numeric(latest?.[1]);
+    return { label: seriesLabel(sample, legend), value: value === null ? null : value / (unit === "bytes" ? 1024 ** 2 : 1) };
+  });
+}
+export function histogramBins(samples: Sample[], unit: Unit): { lower: number; upper: number; count: number }[] {
+  const values = samples.flatMap(sample => (sample.values ?? []).flatMap(([, raw]) => {
+    const value = numeric(raw);
+    return value === null ? [] : [value / (unit === "bytes" ? 1024 ** 2 : 1)];
+  }));
+  if (!values.length) return [];
+  const min = Math.min(...values), max = Math.max(...values);
+  if (min === max) return [{ lower: min, upper: max, count: values.length }];
+  const bins = Array.from({ length: 10 }, (_, i) => ({
+    lower: min * (1 - i / 10) + max * (i / 10),
+    upper: min * (1 - (i + 1) / 10) + max * ((i + 1) / 10), count: 0,
+  }));
+  values.forEach(value => { bins[Math.min(9, Math.max(0, Math.floor(rangePosition(value, min, max) * 10)))].count++; });
+  return bins;
+}
+export function rangePosition(value: number, min: number, max: number): number {
+  const span = max - min;
+  return Number.isFinite(span) ? (value - min) / span : (value / 2 - min / 2) / (max / 2 - min / 2);
 }
 export function demoPanel(panel: Panel, range: string): Snapshot {
   const template = TEMPLATES.find(t => t.expression === panel.expression.trim());

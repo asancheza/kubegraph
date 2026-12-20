@@ -67,7 +67,9 @@ Overview still downloads all pod inventory and sorts/filters it in the browser. 
 
 ## Creating graph panels
 
-Open **My dashboard → New panel**. Set a title, PromQL query, unit and optional label-based legend (for example `{{namespace}} / {{pod}}`). Run a one-hour preview, then save. Edit and delete controls appear on each panel. The dashboard supports 12 time-series panels, with a shared 1h/6h/24h/7d range. Only visible panels poll; editors issue queries only when you explicitly run a preview.
+Open **My dashboard → New panel**. Set a title, visualization, PromQL query, unit and optional label-based legend (for example `{{namespace}} / {{pod}}`). Run a one-hour preview, then save. Edit and delete controls appear on each panel. The dashboard supports 12 panels, with a shared 1h/6h/24h/7d range. Only visible panels poll; editors issue queries only when you explicitly run a preview. Changing visualization reuses the same query results.
+
+Six visualizations are available: **lines**, **overlaid areas** (not stacked), **bars**, **gauges**, **value cards**, and **histograms**. Bars, gauges and value cards use the latest timestamp per series; an invalid latest value is unknown, not replaced with an older sample. Gauges have configurable minimum/maximum in displayed units and explicitly flag out-of-range values. Histograms distribute finite sampled values across all returned series over the selected range into ten equal-width bins (one for constant values); they are not a rendering of Prometheus histogram buckets or quantiles. Missing/non-finite samples are excluded, not counted as zero. Existing saved panels without a visualization remain lines.
 
 Definitions are saved in browser localStorage under `kubegraph-panels-v1`. They survive reloads on that origin, but are not shared across browsers, devices or HTTP/HTTPS origins. There is no server-side dashboard database, drag-and-drop layout, import/export, multi-query panel or TUI yet. Storage failures are surfaced rather than claiming a successful save.
 
@@ -90,6 +92,10 @@ docker run --rm -p 127.0.0.1:3100:3100 \
 ## GitHub Pages
 
 The product landing lives in `docs/`, with a completely offline interactive demo in `docs/demo/`.
+
+The **Examples** navigation opens a tabbed panel showcase: query definitions on the left and working charts on the right. Its lazy-loaded `demo/?examples` embed reuses the app's renderers, query templates and synthetic data, never calls `/api`, and follows the landing's theme. It does not modify saved dashboard definitions.
+
+After building Pages and serving `docs` at localhost port 3177, run `cd web && npm run test:browser` to check all six renderers, saved-panel migration/persistence, gauge validation, keyboard tabs, dark/light synchronization and desktop/mobile layouts. Requires Playwright Chromium; `DEMO_URL` can override the served demo URL.
 
 ```sh
 cd web

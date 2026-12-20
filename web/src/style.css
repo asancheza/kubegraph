@@ -246,6 +246,50 @@ tbody tr:hover { background: var(--hover); }
 .panel-plot { padding: 8px 12px 12px; min-width: 0; }
 .panel-plot .plot { margin-top: 0; }
 .panel-unit { display: block; text-align: right; color: var(--muted); font-size: 10px; margin-top: 8px; }
+.visualization-note { margin: 8px 0; color: var(--muted); font-size: 10px; line-height: 1.7; }
+.series-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 11px; }
+.comparison-bars,.value-grid { max-height: 350px; overflow: auto; }
+.comparison-bars { min-height: 250px; }
+.comparison-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr) minmax(70px,auto); align-items: center; gap: 10px; padding: 11px 0; }
+.comparison-row strong { text-align: right; font-size: 11px; font-weight: 500; }
+.comparison-track { position: relative; height: 18px; background: var(--raised); border-radius: 3px; }
+.comparison-bar { position: absolute; height: 100%; background: var(--accent); border-radius: 3px; }
+.zero-line { position: absolute; height: 100%; width: 1px; background: var(--muted); z-index: 1; }
+.value-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: 10px; min-height: 250px; padding: 10px 0; }
+.value-card { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 14px 10px; min-width: 0; border: 1px solid var(--line); border-radius: 5px; }
+.value-card .series-name { max-width: 100%; }
+.value-card strong { font-size: 25px; font-weight: 550; letter-spacing: -.04em; overflow-wrap: anywhere; text-align: center; }
+.value-card strong small { font-size: 11px; color: var(--muted); letter-spacing: 0; }
+.gauge { width: 100%; max-width: 110px; fill: none; stroke-width: 7; }
+.gauge-track { stroke: var(--raised); }
+.gauge-fill { stroke: var(--accent); }
+.gauge.outside .gauge-fill { stroke: var(--amber); }
+.gauge-warning { color: var(--amber); font-size: 10px; text-align: center; }
+.histogram { display: flex; gap: 5px; margin: 18px 0 12px; }
+.histogram-bin { flex: 1; min-width: 0; text-align: center; color: var(--muted); font-size: 10px; }
+.histogram-track { display: flex; align-items: flex-end; height: 190px; margin: 8px 0; border-bottom: 1px solid var(--line); }
+.histogram-track > div { width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; }
+.histogram-bin small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 9px; }
+.panel-examples-shell { display: grid; grid-template-columns: 280px minmax(0,1fr); min-height: 100vh; }
+.example-definition { padding: 26px; background: var(--sidebar); border-right: 1px solid var(--line); min-width: 0; }
+.example-tabs { display: flex; flex-direction: column; gap: 5px; margin: 15px 0 24px; }
+.example-tabs button { display: flex; justify-content: space-between; padding: 10px 12px; border-radius: 5px; text-align: left; color: var(--muted); background: transparent; }
+.example-tabs button[aria-selected="true"] { background: var(--raised); color: var(--text); }
+.example-tabs button:hover { background: var(--hover); }
+.example-definition p { color: var(--muted); font-size: 12px; line-height: 1.8; margin: 16px 0; }
+.example-definition h3 { font-size: 11px; margin: 22px 0 10px; }
+.example-definition pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; font-size: 10px; line-height: 1.8; }
+.example-preview { padding: 32px; min-width: 0; }
+.example-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 15px; margin-bottom: 25px; }
+.example-heading h2 { font-size: 22px; font-weight: 550; letter-spacing: -.04em; }
+@media(max-width:650px) {
+  .panel-examples-shell { grid-template-columns: minmax(0,1fr); }
+  .example-definition { border-right: 0; border-bottom: 1px solid var(--line); padding: 20px; }
+  .example-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; margin-bottom: 12px; }
+  .example-tabs button { font-size: 11px; padding: 10px 6px; }
+  .example-tabs button span { display: none; }
+  .example-preview { padding: 22px 16px; }
+}
 .panel-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 11px 14px; border-top: 1px solid var(--line); font-size: 10px; color: var(--muted); }
 .panel-meta details { width: 100%; }
 .panel-meta summary { cursor: pointer; }

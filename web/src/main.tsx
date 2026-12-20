@@ -8,6 +8,7 @@ import { applyTheme, initialTheme } from "./theme";
 import Dashboard from "./Dashboard";
 
 const Chart = lazy(() => import("./Chart").then(m => ({ default: m.Chart })));
+const PanelExamples = lazy(() => import("./PanelExamples"));
 const staticDemo = import.meta.env.VITE_PAGES === "true";
 type Mode = "demo" | "live";
 async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
@@ -201,4 +202,4 @@ function Resource({ value, limit, format }: { value: number | null; limit: numbe
   const ratio = value !== null && limit !== null && limit > 0 ? value / limit : null;
   return <div className="resource"><span>{format(value)}</span>{ratio !== null ? <div className={`resource-track ${ratio >= .85 ? "warn" : ""}`} title={`${Math.round(ratio * 100)}% of limit`}><span style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%` }}/></div> : <small className="muted">{value === null ? "No usage data" : "No positive limit"}</small>}</div>;
 }
-createRoot(document.getElementById("root")!).render(<React.StrictMode><App/></React.StrictMode>);
+createRoot(document.getElementById("root")!).render(<React.StrictMode>{new URLSearchParams(location.search).has("examples") ? <Suspense fallback={<div className="empty-state">Loading panel examples…</div>}><PanelExamples/></Suspense> : <App/>}</React.StrictMode>);

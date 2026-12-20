@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { alignedSeries, demoPanel, loadPanels, MAX_PANELS, parsePanels, seriesLabel, starterPanels, TEMPLATES, validatePanel } from "./panels";
+import { alignedSeries, demoPanel, histogramBins, latestValues, loadPanels, MAX_PANELS, parsePanels, rangePosition, seriesLabel, starterPanels, TEMPLATES, validatePanel, VISUALIZATIONS } from "./panels";
 
 afterEach(() => vi.unstubAllGlobals());
 describe("editable panels", () => {
@@ -40,5 +40,39 @@ describe("editable panels", () => {
     expect(data.metrics[0].samples[0].values).toHaveLength(241);
     expect(() => demoPanel({ ...panel, expression: "up" }, "1h")).toThrow("requires");
     expect(demoPanel({ ...panel, expression: TEMPLATES[2].expression }, "1h").metrics[0].samples.map(s => s.values?.[0][1])).toEqual(["12", "3", "3"]);
+  });
+  it("migrates existing panels to lines and round-trips all visualization settings", () => {
+    expect(parsePanels(JSON.stringify(starterPanels().map(panel => ({ ...panel, visualization: undefined }))))).toEqual(starterPanels());
+    const panels = VISUALIZATIONS.map((type, i) => ({ ...starterPanels()[0], id: `type-${i}`, visualization: type.value, gaugeMin: -10, gaugeMax: 20 }));
+    expect(parsePanels(JSON.stringify(panels))).toEqual(panels);
+    expect(() => parsePanels(JSON.stringify([{ ...panels[0], visualization: "unknown" }]))).toThrow("visualization");
+    expect(validatePanel({ ...panels[3], gaugeMin: 20, gaugeMax: 20 })).toContain("greater");
+    expect(validatePanel({ ...panels[3], gaugeMin: NaN })).toContain("finite");
+    expect(() => parsePanels(JSON.stringify([{ ...panels[3], gaugeMax: Infinity }]))).toThrow("visualization");
+  });
+  it("uses the latest timestamp without replacing missing latest samples with older data or zero", () => {
+    expect(latestValues([
+      { metric: { namespace: "prod" }, values: [[30, "NaN"], [10, "1048576"]] },
+      { metric: { namespace: "stage" }, values: [[10, "1048576"], [30, "0"], [20, "2097152"]] },
+      { metric: { namespace: "dev" }, values: [[10, "1048576"]] },
+      { metric: { namespace: "empty" }, values: [] },
+    ], "bytes", "{{namespace}}")).toEqual([
+      { label: "prod", value: null }, { label: "stage", value: 0 }, { label: "dev", value: 1 }, { label: "empty", value: null },
+    ]);
+  });
+  it("bins finite observations, includes both boundaries, and handles constants and extreme ranges", () => {
+    const samples = [{ metric: {}, values: [[0, "-1048576"], [1, "0"], [2, "1048576"], [3, "NaN"], [4, "+Inf"]] as [number, string][] }];
+    const bins = histogramBins(samples, "bytes");
+    expect(bins[0]).toMatchObject({ lower: -1, count: 1 });
+    expect(bins[9]).toMatchObject({ upper: 1, count: 1 });
+    expect(bins.reduce((sum, bin) => sum + bin.count, 0)).toBe(3);
+    expect(histogramBins([{ metric: {}, values: [[0, "2"], [1, "2"]] }], "number")).toEqual([{ lower: 2, upper: 2, count: 2 }]);
+    expect(histogramBins([{ metric: {}, values: [[0, "NaN"]] }], "number")).toEqual([]);
+    for (const limit of [1e308, Number.MIN_VALUE]) {
+      const extreme = histogramBins([{ metric: {}, values: [[0, String(-limit)], [1, "0"], [2, String(limit)]] }], "number");
+      expect(extreme.reduce((sum, bin) => sum + bin.count, 0)).toBe(3);
+    }
+    expect(rangePosition(0, -1e308, 1e308)).toBe(.5);
+    expect(rangePosition(120, 0, 100)).toBe(1.2);
   });
 });

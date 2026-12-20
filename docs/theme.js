@@ -19,7 +19,13 @@ document.addEventListener("DOMContentLoaded", () => {
       source.dataset.darkSrcset ??= source.getAttribute("srcset");
       source.setAttribute("srcset", light ? source.dataset.lightSrcset : source.dataset.darkSrcset);
     });
+    document.getElementById("panel-examples")?.contentWindow?.postMessage({ type: "kubegraph-theme", theme: document.documentElement.dataset.theme }, location.origin);
   }
+  document.getElementById("panel-examples")?.addEventListener("load", updateLabel);
+  window.addEventListener("message", event => {
+    if (event.origin === location.origin && event.source === document.getElementById("panel-examples")?.contentWindow &&
+      event.data?.type === "kubegraph-examples-ready") updateLabel();
+  });
   updateLabel();
   button.addEventListener("click", () => {
     const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";

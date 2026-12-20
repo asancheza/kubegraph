@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ChartNoAxesCombined, Code, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
-import { demoPanel, isUnit, loadPanels, MAX_PANELS, STORAGE_KEY, TEMPLATES, UNITS, validatePanel, type Panel } from "./panels";
+import { demoPanel, isUnit, isVisualization, loadPanels, MAX_PANELS, STORAGE_KEY, TEMPLATES, UNITS, VISUALIZATIONS, validatePanel, type Panel } from "./panels";
 import type { Snapshot } from "./model";
 import type { Theme } from "./theme";
 
@@ -107,9 +107,12 @@ function PanelEditor({ initial, creating, mode, theme, visible, saveError, onSav
   };
   return <div className="modal-shade" onClick={onClose}><section ref={dialog} className="help-modal panel-editor" role="dialog" aria-modal="true" aria-label="Panel editor" onClick={e => e.stopPropagation()}>
     <div className="section-heading"><h2>{creating ? "Create panel" : "Edit panel"}</h2><button className="icon-button" aria-label="Close panel editor" onClick={onClose}><X size={19}/></button></div>
-    <p>Define a time-series panel. Your configuration is saved in this browser, separately from Prometheus.</p>
+    <p>Define a graph panel. Your configuration is saved in this browser, separately from Prometheus.</p>
     <form onSubmit={e => { e.preventDefault(); const error = validatePanel(draft); if (error) setError(error); else onSave({ ...draft, title: draft.title.trim(), expression: draft.expression.trim() }); }}>
       <label className="editor-field">Panel title<input required maxLength={80} value={draft.title} onChange={e => setDraft(p => ({ ...p, title: e.target.value }))}/></label>
+      <label className="editor-field">Visualization<select value={draft.visualization} onChange={e => { const visualization = e.target.value; if (isVisualization(visualization)) setDraft(p => ({ ...p, visualization })); }}>{VISUALIZATIONS.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label>
+      <p className="editor-hint">{draft.visualization === "line" || draft.visualization === "area" ? "Time series over the selected range. Areas are overlaid, not stacked." : draft.visualization === "histogram" ? "Distribution of finite sampled values across all series in the selected range. This is not a Prometheus bucket histogram." : "Latest sample per series. A missing or non-finite latest sample stays unknown, not zero."}</p>
+      {draft.visualization === "gauge" && <div className="editor-columns"><label className="editor-field">Gauge minimum<input type="number" required step="any" value={Number.isFinite(draft.gaugeMin ?? 0) ? draft.gaugeMin ?? 0 : ""} onChange={e => setDraft(p => ({ ...p, gaugeMin: e.target.valueAsNumber }))}/></label><label className="editor-field">Gauge maximum<input type="number" required step="any" value={Number.isFinite(draft.gaugeMax ?? 100) ? draft.gaugeMax ?? 100 : ""} onChange={e => setDraft(p => ({ ...p, gaugeMax: e.target.valueAsNumber }))}/></label><p className="editor-hint">Bounds use displayed units (MiB for bytes). Values outside the range are explicitly marked.</p></div>}
       <label className="editor-field">Start from a query template<select value="" onChange={e => {
         const template = TEMPLATES.find(t => t.title === e.target.value);
         if (template) setDraft(p => ({ ...p, title: template.title, expression: template.expression, unit: template.unit, legend: template.legend }));
@@ -121,7 +124,7 @@ function PanelEditor({ initial, creating, mode, theme, visible, saveError, onSav
       {mode === "demo" && <div className="warning-banner">Offline demo: only the three templates produce synthetic previews. Other queries can be saved, but are not evaluated here.</div>}
       {error && <div className="error-banner" role="alert">{error}</div>}
       {saveError && <div className="error-banner" role="alert">{saveError}</div>}
-      {preview && <Suspense fallback={<div className="empty-state">Loading preview…</div>}><PanelChart panel={draft} snapshot={preview} theme={theme}/></Suspense>}
+      {preview && !validatePanel(draft) && <Suspense fallback={<div className="empty-state">Loading preview…</div>}><PanelChart panel={draft} snapshot={preview} theme={theme}/></Suspense>}
       <div className="editor-footer"><button type="button" className="button" onClick={run} disabled={loading || !visible}><ChartNoAxesCombined size={14}/>{loading ? "Running…" : "Run preview · 1h"}</button><button type="submit" className="button primary">Save panel</button></div>
     </form>
   </section></div>;
@@ -143,7 +146,7 @@ export default function Dashboard({ mode, theme, visible }: { mode: Mode | undef
   };
   return <>
     <div className="dashboard-content" inert={Boolean(editing || deleting)}>
-      <div className="page-heading"><div><div className="eyebrow">YOUR QUERIES. YOUR GRAPHS.</div><h1>My dashboard.</h1><p>Create panels with PromQL, units and label-based legends.</p></div><div className="dashboard-buttons"><button className="button" onClick={() => setRevision(r => r + 1)}><RefreshCw size={14}/> Refresh</button><button className="button primary" disabled={!mode || panels.length >= MAX_PANELS || Boolean(loaded.error && error)} onClick={() => setEditing({ id: `panel-${crypto.randomUUID()}`, title: "", expression: TEMPLATES[0].expression, unit: "cores", legend: "{{namespace}}" })}><Plus size={15}/> New panel</button></div></div>
+      <div className="page-heading"><div><div className="eyebrow">YOUR QUERIES. YOUR GRAPHS.</div><h1>My dashboard.</h1><p>Create panels with PromQL, six visualizations and label-based legends.</p></div><div className="dashboard-buttons"><button className="button" onClick={() => setRevision(r => r + 1)}><RefreshCw size={14}/> Refresh</button><button className="button primary" disabled={!mode || panels.length >= MAX_PANELS || Boolean(loaded.error && error)} onClick={() => setEditing({ id: `panel-${crypto.randomUUID()}`, title: "", expression: TEMPLATES[0].expression, unit: "cores", legend: "{{namespace}}", visualization: "line" })}><Plus size={15}/> New panel</button></div></div>
       {mode === "demo" && <div className="demo-banner">Synthetic demo. Create and save panels here; arbitrary PromQL requires a locally running Rust backend connected to Prometheus.</div>}
       {error && <div className="error-banner" role="alert">{error}{loaded.error && <button className="button" onClick={() => { if (save([])) setNotice("Stored dashboard replaced with an empty dashboard."); }}>Replace stored dashboard with empty dashboard</button>}</div>}
       {notice && <p className="dashboard-notice" role="status">{notice}</p>}

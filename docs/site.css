@@ -125,6 +125,8 @@ footer > div { display: flex; flex-direction: column; gap: 12px; color: var(--mu
 footer strong { margin-bottom: 8px; color: var(--text); font-weight: 500; }
 footer p { color: var(--muted); font-size: 12px; line-height: 1.8; }
 .panel-definition h3,.requirements > .number + h3 { margin-top: 18px; }
+.examples-frame { display: block; width: 100%; height: 680px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+@media(max-width:850px) { .examples-frame { height: 1080px; } }
 @media (max-width:1050px) { .hero { padding-top: 100px; } .section-intro,.setup { gap: 28px; } .features article { padding: 22px 17px; } .path-visual { gap: 4px; font-size: 9px; } footer > span { display: none; } }
 @media (max-width:700px) {
   body { padding: 0 5px 5px; }

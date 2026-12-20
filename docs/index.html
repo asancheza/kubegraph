@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="KubeGraph is a focused, read-only Kubernetes metrics explorer. Connect Prometheus, find workloads needing attention, and inspect resource history without building dashboards.">
+  <meta name="theme-color" content="#0b1018">
+  <title>KubeGraph — Kubernetes, in focus.</title>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="announcement"><span><strong>Meet KubeGraph.</strong> A focused Kubernetes metrics explorer.</span><a href="demo/">Try the interactive demo &rarr;</a></div>
+  <div class="site-shell">
+    <header><nav aria-label="Main navigation"><a class="brand" href="./"><span class="brand-icon" aria-hidden="true">⬡</span>kube<span>graph</span></a><div class="nav-links"><a href="#features">Product</a><a href="#start">Get started</a><a href="https://github.com/asancheza/kubegraph">GitHub ↗</a></div><a class="button small" href="demo/">Explore demo &rarr;</a></nav></header>
+    <main id="main">
+      <section class="hero">
+        <div class="eyebrow"><span class="dot"></span> KUBERNETES METRICS. WITHOUT THE DASHBOARD SPRAWL.</div>
+        <h1>Your cluster.<br>A clearer picture.</h1>
+        <div class="hero-bottom"><p>From a signal to the pod that matters.<br>Connect Prometheus. Explore your workloads.<br>No dashboards to build. No PromQL to learn.</p><div class="hero-actions"><a class="button primary" href="demo/">Try KubeGraph &rarr;</a><a class="button" href="#start">Connect your cluster</a><span class="early">v0.1 · early preview · read-only</span></div></div>
+        <a class="product-preview" href="demo/" aria-label="Open interactive KubeGraph demo">
+          <div class="preview-bar"><span class="window-dots">● ● ●</span><span>kubegraph / overview</span><span class="preview-demo">SYNTHETIC DEMO</span></div>
+          <div class="preview-body"><aside><strong>⬡ kubegraph</strong><span class="preview-nav active">▦ Overview</span><span class="preview-nav">◎ Needs attention</span><small>Less noise.<br>More signal.</small></aside><div class="preview-main"><div class="preview-heading"><div class="eyebrow">YOUR CLUSTER AT A GLANCE</div><h2>Kubernetes, in focus.</h2><p>Understand your workloads. Find the signal.</p></div><div class="preview-stats"><div><small>WORKLOADS</small><strong>8</strong><span>18 pods · 3 namespaces</span></div><div><small>CPU USAGE</small><strong>6.74 <em>cores</em></strong><span>Observed pod usage</span></div><div><small>NEEDS ATTENTION</small><strong class="amber">4</strong><span>Start with a signal</span></div></div><div class="preview-table"><div class="preview-table-title">Workload explorer <span>Read only</span></div><div class="preview-row header"><span>WORKLOAD</span><span>SIGNAL</span><span>CPU</span></div><div class="preview-row"><span>payment-worker<small>production</small></span><span class="amber">● Attention</span><span>0.88 cores</span></div><div class="preview-row"><span>checkout-api<small>production</small></span><span class="green">● Healthy</span><span>0.46 cores</span></div><div class="preview-row"><span>storefront<small>production</small></span><span class="green">● Healthy</span><span>0.18 cores</span></div></div></div></div>
+          <div class="preview-caption">Illustrative preview with synthetic values. Open the working demo &rarr;</div>
+        </a>
+      </section>
+      <section id="features" class="section">
+        <div class="section-intro"><div><div class="eyebrow">PURPOSE-BUILT, NOT PANEL-BUILT</div><h2>Less configuration.<br>More understanding.</h2></div><p>General-purpose dashboards start with a blank canvas. KubeGraph starts with Kubernetes: namespaces, workload owners, pod readiness and resource usage.</p></div>
+        <div class="features">
+          <article><span class="number">01 / FOCUS</span><div class="feature-visual signal-visual"><span>Healthy</span><span class="focus-signal">Needs attention ↗</span><span>Unknown</span></div><h3>Find the signal.</h3><p>Bring pending pods, readiness issues, recent restarts and resource-limit pressure to the front. Missing data stays unknown, not green.</p></article>
+          <article><span class="number">02 / EXPLORE</span><div class="feature-visual path-visual"><span>Namespace</span><b>→</b><span>Workload</span><b>→</b><span>Pod</span></div><h3>Keep your context.</h3><p>Filter by namespace, search workload or pod names, and open a focused inspector without losing your place.</p></article>
+          <article><span class="number">03 / UNDERSTAND</span><div class="feature-visual"><svg viewBox="0 0 280 100" role="img" aria-label="Illustrative resource chart"><path class="grid" d="M10 20H270M10 50H270M10 80H270"/><path class="limit" d="M10 20H270"/><path class="request" d="M10 65H270"/><path class="usage" d="M10 78L35 70L60 76L85 50L110 57L135 41L160 49L185 34L210 42L235 28L270 37"/></svg></div><h3>Metrics with meaning.</h3><p>CPU and working-set memory alongside reported requests and limits. Inspect one hour to seven days of history, with bounded resolution.</p></article>
+        </div>
+      </section>
+      <section class="section efficiency"><div class="section-intro"><div><div class="eyebrow">DO LESS WORK. SHOW MORE CONTEXT.</div><h2>Efficiency by design.<br>Evidence before claims.</h2></div><p>Rust + React, with a small, focused query surface. This first version has not been benchmarked against Grafana; speed is a goal, not a fabricated result.</p></div><div class="efficiency-grid"><div><strong>4</strong><span>Maximum concurrent<br>Prometheus queries per instance</span></div><div><strong>15s</strong><span>Shared overview cache<br>with coalesced refreshes</span></div><div><strong>≤361</strong><span>History points per series<br>across supported ranges</span></div><div><strong>50</strong><span>Pod rows per page<br>instead of an unbounded DOM</span></div></div><p class="small-note">History charts load on demand. Hidden tabs stop polling. No external fonts. No additional metrics agents.</p></section>
+      <section id="start" class="section">
+        <div class="section-intro"><div><div class="eyebrow">START LOCAL. KEEP IT PRIVATE.</div><h2>Bring your<br>Prometheus.</h2></div><p>The hosted demo uses synthetic data only. Run KubeGraph locally or in your cluster to query real metrics through its Rust backend.</p></div>
+        <div class="setup"><div><h3>Build and run</h3><pre><code>git clone https://github.com/asancheza/kubegraph.git
+cd kubegraph/web
+npm ci &amp;&amp; npm run build
+cd ..
+PROMETHEUS_URL=http://127.0.0.1:9090 cargo run --release</code></pre><p>Open <code>http://127.0.0.1:3100</code>. Requires Node.js 22+ and Rust 1.88+. Your Prometheus endpoint must be reachable from the backend.</p></div><div class="requirements"><h3>What you'll need</h3><p><strong>kube-state-metrics</strong><br>Inventory, owners, readiness, requests, limits and restarts.</p><p><strong>kubelet / cAdvisor scrapes</strong><br>CPU rate and memory working-set usage.</p><p><strong>One cluster per datasource</strong><br>The first version does not isolate federated multi-cluster data. No logs, events or cluster mutations.</p><a href="https://github.com/asancheza/kubegraph#connecting-prometheus">Read the connection guide &rarr;</a></div></div>
+      </section>
+      <section class="closing"><div class="eyebrow">FROM THE MAKER OF KUBE COMMANDER</div><h2>See the cluster.<br>Not just the charts.</h2><p>Explore the synthetic demo before connecting a real datasource.</p><div><a class="button primary" href="demo/">Explore KubeGraph &rarr;</a><a class="button" href="https://github.com/asancheza/kubegraph">View source ↗</a></div></section>
+    </main>
+    <footer><a class="brand" href="./">kube<span>graph</span></a><span>A focused Kubernetes metrics explorer.</span><div><a href="https://github.com/asancheza/kubegraph">Source</a><a href="https://github.com/asancheza/kubegraph/issues">Feedback</a><a href="https://github.com/asancheza/kube-commander">Kube Commander ↗</a></div></footer>
+  </div>
+</body>
+</html>

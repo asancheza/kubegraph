@@ -1,9 +1,10 @@
-import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Activity, ArrowDown, ArrowLeft, ArrowRight, Box, Check, ChevronRight, CircleHelp, Cpu, Database, ExternalLink, Layers, LayoutDashboard, Network, RefreshCw, Search, Server, ShieldCheck, SlidersHorizontal, X, Zap } from "lucide-react";
+import { Activity, ArrowDown, ArrowLeft, ArrowRight, Box, Check, ChevronRight, CircleHelp, Cpu, Database, ExternalLink, Layers, LayoutDashboard, Moon, Network, RefreshCw, Search, Server, ShieldCheck, SlidersHorizontal, Sun, X, Zap } from "lucide-react";
 import { cpu, memory, filterPods, key, numeric, podsFrom, reason, signal, sumKnown, type Pod, type Snapshot } from "./model";
 import { demoDetail, demoOverview } from "./demo";
 import "./style.css";
+import { applyTheme, initialTheme } from "./theme";
 
 const Chart = lazy(() => import("./Chart").then(m => ({ default: m.Chart })));
 const staticDemo = import.meta.env.VITE_PAGES === "true";
@@ -18,6 +19,7 @@ async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
 }
 
 function App() {
+  const [theme, setTheme] = useState(initialTheme);
   const [mode, setMode] = useState<Mode>();
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [error, setError] = useState("");
@@ -37,6 +39,24 @@ function App() {
   const [clock, setClock] = useState(Date.now() / 1000);
   const searchRef = useRef<HTMLInputElement>(null);
 
+  useLayoutEffect(() => applyTheme(theme), [theme]);
+  useEffect(() => {
+    if (!selected && !help) return;
+    const dialog = document.querySelector<HTMLElement>(help ? ".help-modal" : ".detail-drawer");
+    if (!dialog) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusable = () => [...dialog.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],select,input,[tabindex="0"]')];
+    focusable()[0]?.focus();
+    const trap = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const elements = focusable();
+      const first = elements[0], last = elements[elements.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    dialog.addEventListener("keydown", trap);
+    return () => { dialog.removeEventListener("keydown", trap); if (previous?.isConnected) previous.focus(); };
+  }, [selected, help]);
   useEffect(() => {
     const visibility = () => setVisible(!document.hidden);
     const keyboard = (event: KeyboardEvent) => {
@@ -115,7 +135,7 @@ function App() {
   const metricsIncomplete = freshScoped.length !== scoped.length || freshScoped.some(p => p.cpu === null || p.memory === null);
 
   return <div className="app-shell">
-    <aside className="sidebar">
+    <aside className="sidebar" inert={Boolean(selected || help)}>
       <a className="brand" href={staticDemo ? "../" : "/"} aria-label="KubeGraph home"><span className="brand-mark"><Network size={23} /></span><span>kube<span className="brand-light">graph</span><small>KUBERNETES, IN FOCUS</small></span></a>
       <div className="workspace"><span className="workspace-icon"><Box size={18}/></span><div>{mode === "demo" ? "Sandbox cluster" : "Connected cluster"}<small>{mode === "demo" ? "Sample environment" : "Prometheus datasource"}</small></div><span className="dot"/></div>
       <div className="nav-label">EXPLORE</div>
@@ -125,8 +145,8 @@ function App() {
       <button className="nav-item sidebar-help" onClick={() => setHelp(true)}><CircleHelp size={18}/> Connection & metrics</button>
       <div className="sidebar-footer"><ShieldCheck size={14}/> Read-only by design <span>v0.1</span></div>
     </aside>
-    <main className="main">
-      <header className="topbar"><div className="breadcrumb">Explore <ChevronRight size={14}/><span>{attention ? "Needs attention" : "Overview"}</span></div><div className="topbar-right"><span className={`mode-badge ${mode === "demo" ? "demo" : ""}`}><span className="dot"/>{mode === "demo" ? "DEMO DATA" : mode === "live" ? "PROMETHEUS LIVE" : "CONNECTING"}</span><button className="icon-button" onClick={() => setHelp(true)} aria-label="Connection help"><CircleHelp size={18}/></button></div></header>
+    <main className="main" inert={Boolean(selected || help)}>
+      <header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={14}/><span>{attention ? "Needs attention" : "Overview"}</span></div><div className="topbar-right"><button className="icon-button theme-toggle" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={19}/> : <Moon size={19}/>}</button><span className={`mode-badge ${mode === "demo" ? "demo" : ""}`}><span className="dot"/>{mode === "demo" ? "DEMO DATA" : mode === "live" ? "PROMETHEUS LIVE" : "CONNECTING"}</span><button className="icon-button" onClick={() => setHelp(true)} aria-label="Connection help"><CircleHelp size={18}/></button></div></header>
       <div className="content">
         <div className="page-heading"><div><div className="eyebrow">YOUR CLUSTER AT A GLANCE</div><h1>{attention ? "Focus on what matters." : "Kubernetes, in focus."}</h1><p>Understand your workloads. Find the signal. Skip the dashboard sprawl.</p></div><button className="button refresh" onClick={() => setRevision(r => r + 1)} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""}/>{loading ? "Refreshing" : "Refresh"}</button></div>
         {mode === "demo" && <div className="demo-banner"><Zap size={16}/><span><strong>You're exploring a demo.</strong> These are synthetic metrics, not your Kubernetes cluster.</span><button onClick={() => setHelp(true)}>Connect Prometheus <ArrowRight size={14}/></button></div>}
@@ -157,10 +177,10 @@ function App() {
         <footer className="page-footer"><span><Network size={14}/> Built for Kubernetes. Powered by Prometheus.</span><span>No agents. No cluster mutations.</span></footer>
       </div>
     </main>
-    {selected && <div className="drawer-shade" onClick={() => setSelected(undefined)}><aside className="detail-drawer" aria-label="Pod detail" onClick={e => e.stopPropagation()}><div className="drawer-top"><span className="eyebrow">POD INSPECTOR</span><button className="icon-button" aria-label="Close pod detail" onClick={() => setSelected(undefined)}><X size={20}/></button></div>
+    {selected && <div className="drawer-shade" onClick={() => setSelected(undefined)}><aside className="detail-drawer" role="dialog" aria-modal="true" aria-label="Pod detail" onClick={e => e.stopPropagation()}><div className="drawer-top"><span className="eyebrow">POD INSPECTOR</span><button className="icon-button" aria-label="Close pod detail" onClick={() => setSelected(undefined)}><X size={20}/></button></div>
       {currentPod ? <><div className="detail-heading"><span className="pod-icon large"><Box size={25}/></span><h2>{currentPod.workload}</h2><p>{currentPod.kind} · {currentPod.namespace}</p><code>{currentPod.name}</code></div><div className="detail-signal"><span className={`signal ${signal(currentPod, at).toLowerCase()}`}><span className="dot"/>{signal(currentPod, at)}</span><span>{reason(currentPod, at)}</span></div><div className="range-controls"><h3>Resource history</h3><div>{["1h", "6h", "24h", "7d"].map(r => <button key={r} className={range === r ? "selected" : ""} onClick={() => setRange(r)}>{r}</button>)}</div></div>
       {detailError && <div className="error-banner" role="alert">{detailError}</div>}{!detail && !detailError && <div className="empty-state">Loading resource history…</div>}
-      {detail && <Suspense fallback={<div className="empty-state">Loading charts…</div>}><Chart snapshot={detail} metric="cpu" title="CPU" unit="cores"/><Chart snapshot={detail} metric="memory" title="Memory working set" unit="MiB"/></Suspense>}
+      {detail && <Suspense fallback={<div className="empty-state">Loading charts…</div>}><Chart snapshot={detail} theme={theme} metric="cpu" title="CPU" unit="cores"/><Chart snapshot={detail} theme={theme} metric="memory" title="Memory working set" unit="MiB"/></Suspense>}
       {detail?.metrics.flatMap(m => m.warnings.map(w => <p className="warning-banner" key={`${m.name}/${w}`}>{m.name}: {w}</p>))}
       <div className="detail-note"><CircleHelp size={18}/><p>Dashed lines show requests and limits when reported. Missing series are not zero. Usage above a request is not, by itself, a failure.</p></div></> : <div className="empty-state">This pod is no longer present in the current inventory.</div>}
     </aside></div>}

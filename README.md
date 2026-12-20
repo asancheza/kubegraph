@@ -4,6 +4,8 @@ A focused, read-only Kubernetes metrics explorer. React + TypeScript, on-demand 
 
 **Early preview:** namespace filtering, workload-owner grouping, pod search, signal-first sorting, CPU/memory summaries, and pod history with reported requests/limits. No claim of outperforming Grafana has been verified.
 
+The app and product site follow kube-commander's Linear-inspired visual direction: neutral surfaces, compact controls, locally bundled Inter (SIL OFL license included), and shared dark/light preference. Color is reserved for status and chart series.
+
 ## Run locally
 
 Requires Rust 1.88+ and Node.js 22+.

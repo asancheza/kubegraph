@@ -93,6 +93,8 @@ docker run --rm -p 127.0.0.1:3100:3100 \
 
 The product landing lives in `docs/`, with a completely offline interactive demo in `docs/demo/`.
 
+The **Docs** navigation opens `guide/`: a dedicated documentation page with section navigation, installation and Prometheus setup, panel editing, working visualization examples, PromQL recipes, server configuration/API, deployment/security, performance boundaries and troubleshooting. It shares the site's local font and dark/light theme.
+
 The **Examples** navigation opens a tabbed panel showcase: query definitions on the left and working charts on the right. Its lazy-loaded `demo/?examples` embed reuses the app's renderers, query templates and synthetic data, never calls `/api`, and follows the landing's theme. It does not modify saved dashboard definitions.
 
 After building Pages and serving `docs` at localhost port 3177, run `cd web && npm run test:browser` to check all six renderers, saved-panel migration/persistence, gauge validation, keyboard tabs, dark/light synchronization and desktop/mobile layouts. Requires Playwright Chromium; `DEMO_URL` can override the served demo URL.

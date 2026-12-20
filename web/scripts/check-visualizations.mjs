@@ -82,9 +82,27 @@ try {
         assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("kubegraph-panels-v1"))[0].visualization), type);
       }
     }
+    const saved = await page.evaluate(() => localStorage.getItem("kubegraph-panels-v1"));
+    await page.goto(site);
+    await page.getByRole("link", { name: "Docs", exact: true }).click();
+    assert.match(page.url(), /\/guide\/$/);
+    await page.getByRole("heading", { name: "KubeGraph Docs.", exact: true }).waitFor();
+    const links = await page.locator(".docs-sidebar nav a").evaluateAll(links => links.map(link => link.getAttribute("href")));
+    for (const link of links) assert.equal(await page.locator(link).count(), 1);
+    await page.locator('.docs-sidebar a[href="#quickstart"]').click();
+    assert.equal(new URL(page.url()).hash, "#quickstart");
+    await page.locator("#panel-examples").scrollIntoViewIfNeeded();
+    const docsFrame = page.frameLocator("#panel-examples");
+    await docsFrame.getByRole("tab", { name: "Bars", exact: true }).click();
+    await checkChart(docsFrame, "bar");
+    await page.locator("#theme-toggle").click();
+    const expectedTheme = await page.locator("html").getAttribute("data-theme");
+    await page.waitForFunction(theme => document.querySelector("#panel-examples").contentDocument.documentElement.dataset.theme === theme, expectedTheme);
+    assert.equal(await page.evaluate(() => localStorage.getItem("kubegraph-panels-v1")), saved);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
     await context.close();
-    console.log(`${width}px: six working examples, keyboard tabs, theme sync, offline isolation${width === 1360 ? ", migration and saved visualizations" : ""}`);
+    console.log(`${width}px: six working examples, keyboard tabs, theme sync, offline isolation, expanded Docs/navigation${width === 1360 ? ", migration and saved visualizations" : ""}`);
   }
 } finally {
   await browser.close();

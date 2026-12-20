@@ -10,6 +10,15 @@ document.addEventListener("DOMContentLoaded", () => {
   const button = document.getElementById("theme-toggle");
   function updateLabel() {
     button.setAttribute("aria-label", `Switch to ${document.documentElement.dataset.theme === "dark" ? "light" : "dark"} theme`);
+    const light = document.documentElement.dataset.theme === "light";
+    document.querySelectorAll("[data-light-src]").forEach(image => {
+      image.dataset.darkSrc ??= image.getAttribute("src");
+      image.setAttribute("src", light ? image.dataset.lightSrc : image.dataset.darkSrc);
+    });
+    document.querySelectorAll("[data-light-srcset]").forEach(source => {
+      source.dataset.darkSrcset ??= source.getAttribute("srcset");
+      source.setAttribute("srcset", light ? source.dataset.lightSrcset : source.dataset.darkSrcset);
+    });
   }
   updateLabel();
   button.addEventListener("click", () => {

@@ -5,6 +5,7 @@ import { cpu, memory, filterPods, key, numeric, podsFrom, reason, signal, sumKno
 import { demoDetail, demoOverview } from "./demo";
 import "./style.css";
 import { applyTheme, initialTheme } from "./theme";
+import Dashboard from "./Dashboard";
 
 const Chart = lazy(() => import("./Chart").then(m => ({ default: m.Chart })));
 const staticDemo = import.meta.env.VITE_PAGES === "true";
@@ -20,6 +21,7 @@ async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
 
 function App() {
   const [theme, setTheme] = useState(initialTheme);
+  const [view, setView] = useState<"overview" | "dashboard">("dashboard");
   const [mode, setMode] = useState<Mode>();
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [error, setError] = useState("");
@@ -79,7 +81,7 @@ function App() {
   }, [revision]);
 
   useEffect(() => {
-    if (!mode || !visible) return;
+    if (!mode || !visible || view !== "overview") return;
     let controller: AbortController | undefined;
     const refresh = async () => {
       controller?.abort();
@@ -96,7 +98,7 @@ function App() {
     void refresh();
     const timer = window.setInterval(refresh, 30000);
     return () => { clearInterval(timer); controller?.abort(); };
-  }, [mode, visible, revision]);
+  }, [mode, visible, revision, view]);
 
   const pods = useMemo(() => snapshot ? podsFrom(snapshot) : [], [snapshot]);
   const at = Math.max(clock, snapshot?.observedAt ?? clock);
@@ -139,15 +141,17 @@ function App() {
       <a className="brand" href={staticDemo ? "../" : "/"} aria-label="KubeGraph home"><span className="brand-mark"><Network size={23} /></span><span>kube<span className="brand-light">graph</span><small>KUBERNETES, IN FOCUS</small></span></a>
       <div className="workspace"><span className="workspace-icon"><Box size={18}/></span><div>{mode === "demo" ? "Sandbox cluster" : "Connected cluster"}<small>{mode === "demo" ? "Sample environment" : "Prometheus datasource"}</small></div><span className="dot"/></div>
       <div className="nav-label">EXPLORE</div>
-      <button className={!attention ? "nav-item active" : "nav-item"} onClick={() => { setAttention(false); setSelected(undefined); }}><LayoutDashboard size={18}/> Overview</button>
-      <button className={attention ? "nav-item active" : "nav-item"} onClick={() => { setAttention(true); setSelected(undefined); }}><Activity size={18}/> Needs attention <span className="nav-count">{attentionCount}</span></button>
-      <div className="sidebar-note"><Zap size={19}/><h4>Less noise. More signal.</h4><p>From cluster metrics to the pod that matters. No dashboards to build.</p></div>
+      <button className={view === "dashboard" ? "nav-item active" : "nav-item"} onClick={() => { setView("dashboard"); setSelected(undefined); }}><LayoutDashboard size={18}/> My dashboard</button>
+      <button className={view === "overview" && !attention ? "nav-item active" : "nav-item"} onClick={() => { setView("overview"); setAttention(false); setSelected(undefined); }}><Layers size={18}/> Overview</button>
+      <button className={view === "overview" && attention ? "nav-item active" : "nav-item"} onClick={() => { setView("overview"); setAttention(true); setSelected(undefined); }}><Activity size={18}/> Needs attention {snapshot && <span className="nav-count">{attentionCount}</span>}</button>
+      <div className="sidebar-note"><Zap size={19}/><h4>Your queries. Your graphs.</h4><p>Build your own panels, or explore the Kubernetes views ready to use.</p></div>
       <button className="nav-item sidebar-help" onClick={() => setHelp(true)}><CircleHelp size={18}/> Connection & metrics</button>
       <div className="sidebar-footer"><ShieldCheck size={14}/> Read-only by design <span>v0.1</span></div>
     </aside>
     <main className="main" inert={Boolean(selected || help)}>
-      <header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={14}/><span>{attention ? "Needs attention" : "Overview"}</span></div><div className="topbar-right"><button className="icon-button theme-toggle" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={19}/> : <Moon size={19}/>}</button><span className={`mode-badge ${mode === "demo" ? "demo" : ""}`}><span className="dot"/>{mode === "demo" ? "DEMO DATA" : mode === "live" ? "PROMETHEUS LIVE" : "CONNECTING"}</span><button className="icon-button" onClick={() => setHelp(true)} aria-label="Connection help"><CircleHelp size={18}/></button></div></header>
+      <header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={14}/><span>{view === "dashboard" ? "My dashboard" : attention ? "Needs attention" : "Overview"}</span></div><div className="topbar-right"><button className="icon-button theme-toggle" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} onClick={() => setTheme(t => t === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={19}/> : <Moon size={19}/>}</button><span className={`mode-badge ${mode === "demo" ? "demo" : ""}`}><span className="dot"/>{mode === "demo" ? "DEMO DATA" : mode === "live" ? "PROMETHEUS LIVE" : "CONNECTING"}</span><button className="icon-button" onClick={() => setHelp(true)} aria-label="Connection help"><CircleHelp size={18}/></button></div></header>
       <div className="content">
+        {view === "dashboard" ? <>{error && <div className="error-banner" role="alert">{error}</div>}<Dashboard mode={mode} theme={theme} visible={visible}/></> : <>
         <div className="page-heading"><div><div className="eyebrow">YOUR CLUSTER AT A GLANCE</div><h1>{attention ? "Focus on what matters." : "Kubernetes, in focus."}</h1><p>Understand your workloads. Find the signal. Skip the dashboard sprawl.</p></div><button className="button refresh" onClick={() => setRevision(r => r + 1)} disabled={loading}><RefreshCw size={15} className={loading ? "spin" : ""}/>{loading ? "Refreshing" : "Refresh"}</button></div>
         {mode === "demo" && <div className="demo-banner"><Zap size={16}/><span><strong>You're exploring a demo.</strong> These are synthetic metrics, not your Kubernetes cluster.</span><button onClick={() => setHelp(true)}>Connect Prometheus <ArrowRight size={14}/></button></div>}
         {error && <div className="error-banner" role="alert">{error}. {snapshot ? "Last successful snapshot remains visible; freshness is indicated below." : "No cluster data loaded."}</div>}
@@ -175,6 +179,7 @@ function App() {
           <div className="table-footer"><span>{filtered.length ? `${currentPage * 50 + 1}–${Math.min((currentPage + 1) * 50, filtered.length)} of ${filtered.length} pods` : "0 pods"} <span className="muted">· max 50 rendered per page</span></span><div><button className="icon-button" disabled={currentPage === 0} aria-label="Previous page" onClick={() => setPage(currentPage - 1)}><ArrowLeft size={15}/></button><button className="icon-button" disabled={currentPage === maxPage} aria-label="Next page" onClick={() => setPage(currentPage + 1)}><ArrowRight size={15}/></button></div></div>
         </section>
         <footer className="page-footer"><span><Network size={14}/> Built for Kubernetes. Powered by Prometheus.</span><span>No agents. No cluster mutations.</span></footer>
+        </>}
       </div>
     </main>
     {selected && <div className="drawer-shade" onClick={() => setSelected(undefined)}><aside className="detail-drawer" role="dialog" aria-modal="true" aria-label="Pod detail" onClick={e => e.stopPropagation()}><div className="drawer-top"><span className="eyebrow">POD INSPECTOR</span><button className="icon-button" aria-label="Close pod detail" onClick={() => setSelected(undefined)}><X size={20}/></button></div>

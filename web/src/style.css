@@ -236,3 +236,29 @@ tbody tr:hover { background: var(--hover); }
   .table-footer > span .muted, .page-footer > span:last-child, .separator { display: none; }
 }
 @media (prefers-reduced-motion:reduce) { .spin { animation: none; } }
+.button.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.dashboard-buttons,.panel-actions { display: flex; align-items: center; gap: 8px; }
+.dashboard-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.dashboard-panel { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
+.dashboard-panel > .section-heading { padding: 11px 15px; border-bottom: 1px solid var(--line); }
+.dashboard-panel h2 { font-size: 13px; }
+.dashboard-panel .error-banner,.dashboard-panel .warning-banner { margin: 12px; }
+.panel-plot { padding: 8px 12px 12px; min-width: 0; }
+.panel-plot .plot { margin-top: 0; }
+.panel-unit { display: block; text-align: right; color: var(--muted); font-size: 10px; margin-top: 8px; }
+.panel-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 11px 14px; border-top: 1px solid var(--line); font-size: 10px; color: var(--muted); }
+.panel-meta details { width: 100%; }
+.panel-meta summary { cursor: pointer; }
+.panel-meta summary svg { vertical-align: middle; }
+.panel-meta pre { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }
+.dashboard-range { margin: 0; gap: 15px; }
+.dashboard-notice,.dashboard-footnote { font-size: 11px; color: var(--muted); line-height: 1.8; margin: 14px 0; }
+.panel-editor { width: 760px; }
+.editor-field { display: flex; flex-direction: column; gap: 7px; margin: 16px 0; color: var(--muted); font-size: 11px; }
+.editor-field :is(input,textarea,select) { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--text); font-size: 12px; }
+.editor-field textarea { resize: vertical; font-family: ui-monospace,monospace; line-height: 1.8; }
+.editor-columns { display: grid; grid-template-columns: 1fr 2fr; gap: 18px; }
+.editor-hint { margin-top: 0!important; font-size: 11px!important; }
+.editor-footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 20px; }
+@media(max-width:1100px) { .dashboard-grid { grid-template-columns: minmax(0,1fr); } }
+@media(max-width:500px) { .editor-columns { grid-template-columns: minmax(0,1fr); gap: 0; } .dashboard-buttons { flex-wrap: wrap; } }

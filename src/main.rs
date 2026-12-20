@@ -23,6 +23,7 @@ struct App {
     token: Option<String>,
     concurrency: Arc<Semaphore>,
     overview: Arc<Mutex<Option<(Instant, Value)>>>,
+    panels: Arc<Mutex<BTreeMap<String, (Instant, Value)>>>,
 }
 
 #[derive(Debug)]
@@ -133,12 +134,20 @@ impl App {
                 "PROMETHEUS_URL is not configured. Demo mode is available in the UI.".into(),
             )
         })?;
-        let _permit = self.concurrency.acquire().await.map_err(|_| {
-            ApiError(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "Query service is shutting down".into(),
-            )
-        })?;
+        let _permit = tokio::time::timeout(Duration::from_secs(3), self.concurrency.acquire())
+            .await
+            .map_err(|_| {
+                ApiError(
+                    StatusCode::TOO_MANY_REQUESTS,
+                    "Query capacity reached; retry or reduce the number of panels".into(),
+                )
+            })?
+            .map_err(|_| {
+                ApiError(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "Query service is shutting down".into(),
+                )
+            })?;
         let endpoint = if range.is_some() {
             "api/v1/query_range"
         } else {
@@ -297,6 +306,73 @@ fn valid_label(label: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-' || c == b'.')
 }
 
+#[derive(Deserialize)]
+struct PanelQuery {
+    expression: String,
+    #[serde(default = "default_range")]
+    range: String,
+}
+
+async fn panel(
+    State(app): State<App>,
+    Query(query): Query<PanelQuery>,
+) -> Result<Json<Value>, ApiError> {
+    if query.expression.trim().is_empty() || query.expression.len() > 4096 {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "PromQL must contain between 1 and 4096 bytes".into(),
+        ));
+    }
+    let seconds = range_seconds(&query.range)?;
+    let step = seconds.div_ceil(360).max(15);
+    let end = (now() / step as f64).floor() * step as f64;
+    let key = serde_json::to_string(&(&query.expression, &query.range, end))
+        .expect("serializable cache key");
+    if let Some((created, value)) = app.panels.lock().await.get(&key)
+        && created.elapsed() < Duration::from_secs(15)
+    {
+        return Ok(Json(value.clone()));
+    }
+    let result = app
+        .query(
+            "panel",
+            &query.expression,
+            Some((end - seconds as f64, end, step)),
+        )
+        .await?;
+    if result.samples.len() > 50 {
+        return Err(ApiError(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Panel exceeds 50 series. Aggregate your query or use topk() to narrow it.".into(),
+        ));
+    }
+    if result.samples.iter().any(|sample| {
+        sample
+            .values
+            .as_ref()
+            .is_some_and(|values| values.len() > 361)
+    }) {
+        return Err(ApiError(
+            StatusCode::BAD_GATEWAY,
+            "Prometheus returned more history points than requested".into(),
+        ));
+    }
+    let value = json!({"observedAt": now(), "step": step, "metrics": [result]});
+    let mut cache = app.panels.lock().await;
+    cache.retain(|_, (created, _)| created.elapsed() < Duration::from_secs(15));
+    if cache.len() >= 64 {
+        let oldest = cache
+            .iter()
+            .min_by_key(|(_, (created, _))| *created)
+            .map(|(key, _)| key.clone());
+        if let Some(oldest) = oldest {
+            cache.remove(&oldest);
+        }
+    }
+    cache.insert(key, (Instant::now(), value.clone()));
+    Ok(Json(value))
+}
+
 async fn detail(
     State(app): State<App>,
     Query(query): Query<DetailQuery>,
@@ -372,6 +448,7 @@ fn router(app: App) -> Router {
         .route("/api/config", get(config))
         .route("/api/overview", get(overview))
         .route("/api/pod", get(detail))
+        .route("/api/panel", get(panel))
         .route("/healthz", get(|| async { "ok" }))
         .fallback_service(
             ServeDir::new(&dist).not_found_service(ServeFile::new(format!("{dist}/index.html"))),
@@ -390,6 +467,7 @@ fn app(prometheus: Option<reqwest::Url>, token: Option<String>) -> App {
         token,
         concurrency: Arc::new(Semaphore::new(4)),
         overview: Arc::new(Mutex::new(None)),
+        panels: Arc::new(Mutex::new(BTreeMap::new())),
     }
 }
 
@@ -495,6 +573,72 @@ mod tests {
         .err()
         .unwrap();
         assert_eq!(invalid.0, StatusCode::BAD_REQUEST);
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn custom_panels_preserve_multiple_series_cache_and_enforce_limits() {
+        let count = Arc::new(AtomicUsize::new(0));
+        let calls = count.clone();
+        let upstream = Router::new().route("/api/v1/query_range", get(move |Query(params): Query<BTreeMap<String, String>>| {
+            let calls = calls.clone();
+            async move {
+                calls.fetch_add(1, Ordering::SeqCst);
+                let expression = &params["query"];
+                let series = if expression == "too_many" { 51 } else { 2 };
+                let result: Vec<_> = (0..series).map(|i| json!({"metric":{"namespace":format!("ns-{i}")},"values":[[1000,"0"],[1015,"NaN"]]})).collect();
+                Json(json!({"status":"success","warnings":["partial"],"data":{"resultType":"matrix","result":result}}))
+            }
+        }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url =
+            reqwest::Url::parse(&format!("http://{}/", listener.local_addr().unwrap())).unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+        let state = app(Some(url), None);
+        for _ in 0..2 {
+            let value = panel(
+                State(state.clone()),
+                Query(PanelQuery {
+                    expression: "sum by (namespace) (up)".into(),
+                    range: "7d".into(),
+                }),
+            )
+            .await
+            .unwrap()
+            .0;
+            assert_eq!(value["metrics"][0]["samples"].as_array().unwrap().len(), 2);
+            assert_eq!(value["metrics"][0]["samples"][0]["values"][0][1], "0");
+            assert_eq!(value["metrics"][0]["warnings"], json!(["partial"]));
+            assert_eq!(value["step"], 1680);
+        }
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+        let error = panel(
+            State(state.clone()),
+            Query(PanelQuery {
+                expression: "too_many".into(),
+                range: "1h".into(),
+            }),
+        )
+        .await
+        .err()
+        .unwrap();
+        assert_eq!(error.0, StatusCode::UNPROCESSABLE_ENTITY);
+        for expression in ["".to_string(), "a".repeat(4097)] {
+            assert_eq!(
+                panel(
+                    State(state.clone()),
+                    Query(PanelQuery {
+                        expression,
+                        range: "1h".into()
+                    })
+                )
+                .await
+                .err()
+                .unwrap()
+                .0,
+                StatusCode::BAD_REQUEST
+            );
+        }
         server.abort();
     }
 

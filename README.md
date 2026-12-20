@@ -2,7 +2,7 @@
 
 A focused, read-only Kubernetes metrics explorer. React + TypeScript, on-demand uPlot charts, and a Rust/Axum backend querying Prometheus.
 
-**Early preview:** namespace filtering, workload-owner grouping, pod search, signal-first sorting, CPU/memory summaries, and pod history with reported requests/limits. No claim of outperforming Grafana has been verified.
+**Early preview:** editable graph panels with PromQL, namespace filtering, workload-owner grouping, pod search, signal-first sorting, CPU/memory summaries, and pod history with reported requests/limits. No claim of outperforming Grafana has been verified.
 
 The app and product site follow kube-commander's Linear-inspired visual direction: neutral surfaces, compact controls, locally bundled Inter (SIL OFL license included), and shared dark/light preference. Color is reserved for status and chart series.
 
@@ -60,9 +60,20 @@ Signals are heuristics, not diagnoses: attention means pending/not-ready, at lea
 - Four simultaneous upstream queries per backend instance; 12-second request timeout, 3-second connect timeout, 16 MiB cap per upstream response.
 - Overview: 13 aggregated instant queries, shared 15-second successful-result cache, concurrent refresh coalescing.
 - Pod history: six queries on selection; supported windows 1h/6h/24h/7d, at most 361 points per series.
+- Custom graph panels: one range query per panel, successful-result 15-second cache capped at 64 entries, maximum 50 returned series and 361 points per series. Waiting more than three seconds for query capacity returns an explicit 429 error. High-cardinality queries must be aggregated; a result cap cannot prevent upstream PromQL evaluation costs.
 - Frontend: 30-second refresh, polling suspended in hidden tabs, superseded requests cancelled, charts lazy-loaded, 50 table rows per page, no external fonts.
 
-Overview still downloads all pod inventory and sorts/filters it in the browser. Historical requests are not cached. Client cancellation does not guarantee upstream query cancellation. Multiple backend replicas do not share caches or concurrency limits. Large-cluster scalability and comparisons against a properly configured Grafana remain unmeasured.
+Overview still downloads all pod inventory and sorts/filters it in the browser. Pod-inspector history is not cached. Client cancellation does not guarantee upstream query cancellation. Multiple backend replicas do not share caches or concurrency limits. Large-cluster scalability and comparisons against a properly configured Grafana remain unmeasured.
+
+## Creating graph panels
+
+Open **My dashboard → New panel**. Set a title, PromQL query, unit and optional label-based legend (for example `{{namespace}} / {{pod}}`). Run a one-hour preview, then save. Edit and delete controls appear on each panel. The dashboard supports 12 time-series panels, with a shared 1h/6h/24h/7d range. Only visible panels poll; editors issue queries only when you explicitly run a preview.
+
+Definitions are saved in browser localStorage under `kubegraph-panels-v1`. They survive reloads on that origin, but are not shared across browsers, devices or HTTP/HTTPS origins. There is no server-side dashboard database, drag-and-drop layout, import/export, multi-query panel or TUI yet. Storage failures are surfaced rather than claiming a successful save.
+
+Units: number, cores, bytes (rendered as MiB), percent (input 0–100), seconds. Multiple returned Prometheus series are plotted with label-based legends; missing/non-finite samples remain gaps. Empty results and query errors are explicit.
+
+The hosted demo only previews the three provided templates using synthetic data. Arbitrary queries can be saved there, but show an explicit unsupported-preview message; they are never silently substituted with unrelated fake metrics. In live mode, `/api/panel` executes user-written read-only PromQL against the administrator-configured datasource. Treat that endpoint as privileged metrics access and keep the app private behind authentication.
 
 ## Deployment
 
@@ -87,6 +98,8 @@ npm run build:pages
 ```
 
 Publish the `docs` directory from the `main` branch using GitHub Pages (the same branch-based pattern as kube-commander). Commit regenerated `docs/demo` assets when updating the app. The Pages build never requests `/api` or Prometheus and contains no credentials. Local/server builds continue to use the real Rust API.
+
+The landing GIF is a real recording of the browser interface using synthetic metrics, with separate dark/light recordings and static PNG alternatives for reduced motion. To regenerate it, serve `docs` on localhost port 3177, then run `cd web && npm run record:demo` (Playwright Chromium and ffmpeg required). The recorder verifies create/preview/save/reload/edit/delete, blocks external/API traffic, and caps each GIF at 5 MiB. `DEMO_URL` can override the local demo URL.
 
 ## Checks
 
